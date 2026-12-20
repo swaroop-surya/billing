@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "ShopSettings": {
+      "title": "ShopSettings",
+      "description": "Mechanic shop configuration, branding, tax, UPI, and invoice counter settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "upiId": { "type": "string", "maxLength": 100 },
+        "invoicePrefix": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "footerMessage": { "type": "string", "maxLength": 300 },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "taxEnabled": { "type": "boolean" },
+        "defaultTaxRate": { "type": "number" },
+        "defaultDiscount": { "type": "number" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "pdfFormat": { "type": "string", "enum": ["a4", "mobile", "thermal80"] },
+        "nextInvoiceSeq": { "type": "number" },
+        "logoDataUrl": { "type": "string", "maxLength": 200000 },
+        "upiQrDataUrl": { "type": "string", "maxLength": 200000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopName", "invoicePrefix", "currency", "taxEnabled", "nextInvoiceSeq", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Shop spare parts and consumable inventory item.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "hsnCode": { "type": "string", "maxLength": 20 },
+        "gstRate": { "type": "number" },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "sku", "category", "purchasePrice", "sellingPrice", "stock", "minStock", "isFavorite", "isArchived", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Mechanic workshop labour or maintenance service.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "defaultPrice": { "type": "number" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "defaultPrice", "category", "isFavorite", "isArchived", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile with vehicles and balance summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "vehicles": { "type": "array" },
+        "totalSpent": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "visitCount": { "type": "number" },
+        "lastVisit": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "vehicles", "totalSpent", "outstandingBalance", "visitCount", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Finalized mechanic shop invoice with historical item price and cost snapshots.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "invoiceDate": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "vehicleReg": { "type": "string", "maxLength": 30 },
+        "vehicleType": { "type": "string", "maxLength": 40 },
+        "vehicleModel": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "items": { "type": "array" },
+        "productSubtotal": { "type": "number" },
+        "serviceSubtotal": { "type": "number" },
+        "additionalCharges": { "type": "number" },
+        "discountType": { "type": "string", "enum": ["fixed", "percent"] },
+        "discountValue": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxEnabled": { "type": "boolean" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "roundOff": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "UPI", "Card", "Bank Transfer", "Credit / Pending"] },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid"] },
+        "payments": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNumber", "invoiceDate", "items", "grandTotal", "amountPaid", "balanceDue", "paymentMethod", "paymentStatus", "payments", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Audit log of inventory additions, adjustments, and invoice deductions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["sale", "restock", "adjustment", "import"] },
+        "quantityDelta": { "type": "number" },
+        "referenceInvoice": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "productId", "productName", "type", "quantityDelta", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/shops/{ownerId}": {
+      "schema": { "$ref": "#/entities/ShopSettings" },
+      "description": "Per-shop settings document keyed by owner Firebase UID."
+    },
+    "/shops/{ownerId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory products belonging to the shop."
+    },
+    "/shops/{ownerId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Service catalog belonging to the shop."
+    },
+    "/shops/{ownerId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer records and vehicles belonging to the shop."
+    },
+    "/shops/{ownerId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Finalized invoices with item snapshots and payment history."
+    },
+    "/shops/{ownerId}/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Inventory stock movement audit entries."
+    }
+  }
+}
