@@ -390,17 +390,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Install PWA / Android APK */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Install as Mobile App / Android APK</h2>
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Install as Mobile App / Full-Screen Android APK</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Install Mazer Billing directly from Chrome on Android, or package your published HTTPS URL into a signed <strong>.apk</strong> using PWABuilder (free) or Capacitor (<code>capacitor.config.ts</code> is already included).
+          Why did a PWABuilder APK show the Chrome address bar? Android hides the browser bar only when your domain hosts a matching <code>/.well-known/assetlinks.json</code> fingerprint file from PWABuilder, <strong>or</strong> when packaged natively with Capacitor.
         </p>
         <PWAInstallButton />
+
         <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-          <p className="font-bold text-slate-900 dark:text-white">3 Steps to Get an Android APK:</p>
+          <p className="font-bold text-slate-900 dark:text-white">Option 1 — Remove Browser Bar in PWABuilder APK:</p>
           <ol className="list-decimal list-inside space-y-1">
-            <li>Publish this app to get your live <strong>https://</strong> URL.</li>
-            <li>Visit <strong>pwabuilder.com</strong>, paste your live URL, and click <strong>Start</strong>.</li>
-            <li>Choose <strong>Android → Package for Stores → Generate APK</strong> to download and install on any Android phone.</li>
+            <li>Unzip the package PWABuilder gave you and open <strong>assetlinks.json</strong>.</li>
+            <li>Copy the <strong>package_name</strong> and <strong>sha256_cert_fingerprints</strong> value from it.</li>
+            <li>Replace the placeholder in <code>public/.well-known/assetlinks.json</code> and republish the app.</li>
+            <li>Reopen the APK — the address bar disappears and it opens full-screen.</li>
           </ol>
           <button
             type="button"
@@ -413,6 +415,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <Copy className="w-3.5 h-3.5" /> Copy App URL
           </button>
+        </div>
+
+        <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 p-3 space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
+          <p className="font-bold text-slate-900 dark:text-white">Option 2 — 100% Native APK (Never Uses Chrome):</p>
+          <p>Export this project to GitHub/local using the included <code>capacitor.config.ts</code> and run:</p>
+          <pre className="p-2 rounded-lg bg-[#111827] text-slate-100 text-[11px] overflow-x-auto font-mono">
+{`npm install @capacitor/core @capacitor/cli @capacitor/android
+npm run build
+npx cap add android && npx cap sync android
+npx cap open android`}
+          </pre>
         </div>
       </section>
 

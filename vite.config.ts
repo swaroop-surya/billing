@@ -21,9 +21,14 @@ export default defineConfig(() => {
           theme_color: '#111827',
           background_color: '#111827',
           display: 'standalone',
-          start_url: '/',
+          display_override: ['standalone', 'fullscreen'],
+          start_url: '/?source=pwa',
           scope: '/',
-          orientation: 'portrait-primary',
+          orientation: 'portrait',
+          prefer_related_applications: false,
+          launch_handler: {
+            client_mode: 'navigate-existing',
+          },
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -89,6 +94,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const srcWellKnown = path.resolve(__dirname, 'public/.well-known');
+          const distWellKnown = path.resolve(distDir, '.well-known');
+          if (fs.existsSync(distDir) && fs.existsSync(srcWellKnown)) {
+            fs.cpSync(srcWellKnown, distWellKnown, {recursive: true, force: true});
           }
         },
       },
