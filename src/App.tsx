@@ -7,6 +7,8 @@ import {
   History,
   Home,
   LayoutGrid,
+  Loader2,
+  LogOut,
   Moon,
   Package,
   ReceiptText,
@@ -36,11 +38,14 @@ import {
   testFirestoreConnection,
 } from './lib/firebase';
 import {
-  loadIdbBackup,
-  loadLocalSnapshot,
-  saveLocalSnapshot,
+  getBlankSnapshot,
+  getDemoSnapshot,
+  loadUserIdbBackup,
+  loadUserLocalSnapshot,
+  saveUserLocalSnapshot,
   type ShopSnapshot,
 } from './lib/offlineStorage';
+import { DEFAULT_SHOP_SETTINGS } from './lib/seedData';
 import {
   pullShopData,
   pushCustomer,
@@ -54,8 +59,15 @@ import {
   removeServiceCloud,
   seedCloudWorkspace,
 } from './lib/cloudSync';
-import { calculateBillingTotals, formatDateTime, formatINR, generateId, generateInvoiceNumber } from './lib/format';
+import {
+  calculateBillingTotals,
+  formatDateTime,
+  formatINR,
+  generateId,
+  generateInvoiceNumber,
+} from './lib/format';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { AuthGate, ShopOnboarding } from './components/AuthGate';
 import { HomeView } from './components/HomeView';
 import { BillingView, createEmptyDraft } from './components/BillingView';
 import { InventoryView } from './components/InventoryView';
@@ -69,23 +81,23 @@ import { InvoiceModal } from './components/InvoiceModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 
 export default function App() {
-  const initialRef = useRef<ShopSnapshot | null>(null);
-  if (!initialRef.current) {
-    initialRef.current = loadLocalSnapshot();
-  }
-  const initial = initialRef.current;
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [onboardingBusy, setOnboardingBusy] = useState(false);
 
-  const [settings, setSettings] = useState<ShopSettings>(initial.settings);
-  const [products, setProducts] = useState<Product[]>(initial.products);
-  const [services, setServices] = useState<ServiceItem[]>(initial.services);
-  const [customers, setCustomers] = useState<Customer[]>(initial.customers);
-  const [invoices, setInvoices] = useState<Invoice[]>(initial.invoices);
-  const [movements, setMovements] = useState<StockMovement[]>(initial.movements);
-  const [drafts, setDrafts] = useState<DraftBill[]>(initial.drafts);
-  const [recentItemIds, setRecentItemIds] = useState<string[]>(initial.recentItemIds);
-  const [activeBill, setActiveBill] = useState<DraftBill>(
-    initial.activeDraft || createEmptyDraft(initial.settings),
-  );
+  const [settings, setSettings] = useState<ShopSettings>(DEFAULT_SHOP_SETTINGS);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [drafts, setDrafts] = useState<DraftBill[]>([]);
+  const [recentItemIds, setRecentItemIds] = useState<string[]>([]);
+  const [activeBill, setActiveBill] = useState<DraftBill>(createEmptyDraft(DEFAULT_SHOP_SETTINGS));
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [moreSection, setMoreSection] = useState<MoreSection | null>(null);
@@ -98,34 +110,46 @@ export default function App() {
   const [removedStack, setRemovedStack] = useState<CartItem[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [user, setUser] = useState<User | null>(null);
   const [syncing, setSyncing] = useState(false);
   const finalizingRef = useRef(false);
+  const hydratedUidRef = useRef<string | null>(null);
   const isOnline = useOnlineStatus();
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
-    }, 3000);
+    }, 3200);
   }, []);
 
-  // Hydrate IndexedDB fallback if localStorage was empty/cleared
-  useEffect(() => {
-    if (!localStorage.getItem('mazer_billing_store_v1')) {
-      loadIdbBackup().then((snap) => {
-        if (snap && snap.products?.length) {
-          setSettings(snap.settings);
-          setProducts(snap.products);
-          setServices(snap.services);
-          setCustomers(snap.customers);
-          setInvoices(snap.invoices);
-          setMovements(snap.movements);
-          setDrafts(snap.drafts || []);
-          if (snap.activeDraft) setActiveBill(snap.activeDraft);
-        }
-      });
-    }
+  const applySnapshot = useCallback((snap: ShopSnapshot) => {
+    setSettings(snap.settings);
+    setProducts(snap.products);
+    setServices(snap.services);
+    setCustomers(snap.customers);
+    setInvoices(snap.invoices);
+    setMovements(snap.movements);
+    setDrafts(snap.drafts || []);
+    setRecentItemIds(snap.recentItemIds || []);
+    setActiveBill(snap.activeDraft || createEmptyDraft(snap.settings));
+  }, []);
+
+  const resetInMemoryWorkspace = useCallback(() => {
+    hydratedUidRef.current = null;
+    setNeedsOnboarding(false);
+    setSelectedInvoice(null);
+    setRemovedStack([]);
+    setActiveTab('home');
+    setMoreSection(null);
+    setSettings(DEFAULT_SHOP_SETTINGS);
+    setProducts([]);
+    setServices([]);
+    setCustomers([]);
+    setInvoices([]);
+    setMovements([]);
+    setDrafts([]);
+    setRecentItemIds([]);
+    setActiveBill(createEmptyDraft(DEFAULT_SHOP_SETTINGS));
   }, []);
 
   // Apply light / dark theme cleanly on <html>
@@ -136,10 +160,11 @@ export default function App() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [settings.theme]);
 
-  // Persist locally on changes (auto-saves drafts & offline cache)
+  // Persist locally strictly scoped to the signed-in Gmail UID (never cross-contaminates owners)
   useEffect(() => {
+    if (!user || needsOnboarding || hydratedUidRef.current !== user.uid) return;
     const timer = setTimeout(() => {
-      saveLocalSnapshot({
+      saveUserLocalSnapshot(user.uid, {
         settings,
         products,
         services,
@@ -152,114 +177,210 @@ export default function App() {
       });
     }, 180);
     return () => clearTimeout(timer);
-  }, [settings, products, services, customers, invoices, movements, drafts, recentItemIds, activeBill]);
+  }, [user, needsOnboarding, settings, products, services, customers, invoices, movements, drafts, recentItemIds, activeBill]);
 
-  // Firebase Auth & connection test
-  const syncFromCloud = useCallback(
-    async (uid: string) => {
-      setSyncing(true);
-      try {
-        // First push any offline-created invoices waiting for sync
-        const pendingInvoices = invoices.filter((inv) => inv.pendingSync);
-        if (pendingInvoices.length > 0) {
+  const loadWorkspaceForUser = useCallback(
+    async (currentUser: User, showSyncToast = false) => {
+      const uid = currentUser.uid;
+      setLoadingWorkspace(true);
+      setNeedsOnboarding(false);
+
+      // 1. Load this Gmail owner's cached local/IndexedDB snapshot first for instant offline access
+      let localSnap = loadUserLocalSnapshot(uid);
+      if (!localSnap) {
+        localSnap = await loadUserIdbBackup(uid);
+      }
+      if (localSnap) {
+        applySnapshot(localSnap);
+        hydratedUidRef.current = uid;
+      }
+
+      // 2. If online, fetch this owner's private cloud data from Firestore (/shops/{uid})
+      if (navigator.onLine) {
+        setSyncing(true);
+        try {
+          // Push any pending offline invoices belonging to this UID first
+          const pendingInvoices = localSnap?.invoices.filter((i) => i.pendingSync) || [];
           for (const inv of pendingInvoices) {
             await pushInvoiceCreate(uid, inv);
           }
-          setInvoices((prev) => prev.map((inv) => (inv.pendingSync ? { ...inv, pendingSync: false } : inv)));
-        }
 
-        const remote = await pullShopData(uid);
-        if (!remote.exists) {
-          await seedCloudWorkspace(uid, settings, products, services, customers, invoices);
-          showToast('Cloud workspace initialized and backed up.');
-        } else {
-          if (remote.settings) setSettings((prev) => ({ ...prev, ...remote.settings }));
-          if (remote.products.length > 0) setProducts(remote.products);
-          if (remote.services.length > 0) setServices(remote.services);
-          if (remote.customers.length > 0) setCustomers(remote.customers);
-          if (remote.invoices.length > 0) {
-            setInvoices((prev) => {
+          const remote = await pullShopData(uid);
+          if (!remote.exists) {
+            if (localSnap) {
+              // Push existing local shop for this owner to cloud
+              await seedCloudWorkspace(
+                uid,
+                localSnap.settings,
+                localSnap.products,
+                localSnap.services,
+                localSnap.customers,
+                localSnap.invoices,
+              );
+              hydratedUidRef.current = uid;
+              if (showSyncToast) showToast('Local workspace synced to cloud.');
+            } else {
+              // Brand-new Gmail user — show quick onboarding setup
+              setNeedsOnboarding(true);
+            }
+          } else {
+            const mergedInvoices = (() => {
               const map = new Map<string, Invoice>();
               for (const i of remote.invoices) map.set(i.id, i);
-              for (const i of prev) if (i.pendingSync && !map.has(i.id)) map.set(i.id, i);
+              for (const i of localSnap?.invoices || []) {
+                if (i.pendingSync && !map.has(i.id)) map.set(i.id, { ...i, pendingSync: false });
+              }
               return [...map.values()].sort(
                 (a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime(),
               );
-            });
+            })();
+
+            const nextSnap: ShopSnapshot = {
+              settings: { ...DEFAULT_SHOP_SETTINGS, ...(remote.settings || {}) },
+              products: remote.products,
+              services: remote.services,
+              customers: remote.customers,
+              invoices: mergedInvoices,
+              movements: remote.movements,
+              drafts: localSnap?.drafts || [],
+              recentItemIds: localSnap?.recentItemIds || [],
+              activeDraft: localSnap?.activeDraft || null,
+            };
+            applySnapshot(nextSnap);
+            saveUserLocalSnapshot(uid, nextSnap);
+            hydratedUidRef.current = uid;
+            if (showSyncToast) showToast('Shop data synced for ' + (currentUser.email || 'your account'));
           }
-          if (remote.movements.length > 0) setMovements(remote.movements);
-          showToast('Cloud data synced.');
+        } catch (err) {
+          console.error('Cloud load error:', err);
+          if (!localSnap) {
+            // Let user onboard/start offline cleanly if cloud is unreachable on first login
+            setNeedsOnboarding(true);
+          } else if (showSyncToast) {
+            showToast('Offline — showing your saved local data.');
+          }
+        } finally {
+          setSyncing(false);
         }
-      } catch (err) {
-        console.error('Sync failed:', err);
-        showToast('Working offline — changes saved locally.');
-      } finally {
-        setSyncing(false);
+      } else if (!localSnap) {
+        setNeedsOnboarding(true);
       }
+
+      setLoadingWorkspace(false);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [applySnapshot, showToast],
   );
 
+  // Firebase Auth listener (first gate!)
   useEffect(() => {
     testFirestoreConnection().catch(() => undefined);
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      if (currentUser && navigator.onLine) {
-        syncFromCloud(currentUser.uid);
+      setAuthReady(true);
+      if (currentUser) {
+        loadWorkspaceForUser(currentUser, false);
+      } else {
+        resetInMemoryWorkspace();
+        setLoadingWorkspace(false);
       }
     });
     return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadWorkspaceForUser, resetInMemoryWorkspace]);
 
-  // Auto-sync when connectivity returns
+  // Auto-sync pending offline invoices when internet returns
   useEffect(() => {
-    if (isOnline && user && invoices.some((i) => i.pendingSync)) {
-      syncFromCloud(user.uid);
+    if (isOnline && user && hydratedUidRef.current === user.uid && invoices.some((i) => i.pendingSync)) {
+      loadWorkspaceForUser(user, true);
     }
-  }, [isOnline, user, invoices, syncFromCloud]);
+  }, [isOnline, user, invoices, loadWorkspaceForUser]);
+
+  const handleOnboardingComplete = async (shopName: string, phone: string, withSampleData: boolean) => {
+    if (!user) return;
+    setOnboardingBusy(true);
+    const snap = withSampleData ? getDemoSnapshot(shopName, phone) : getBlankSnapshot(shopName, phone);
+    applySnapshot(snap);
+    saveUserLocalSnapshot(user.uid, snap);
+    hydratedUidRef.current = user.uid;
+
+    if (navigator.onLine) {
+      try {
+        await seedCloudWorkspace(user.uid, snap.settings, snap.products, snap.services, snap.customers, snap.invoices);
+      } catch (err) {
+        console.error('Seed cloud workspace error:', err);
+        showToast('Saved locally — will sync to cloud when online.');
+      }
+    }
+
+    setOnboardingBusy(false);
+    setNeedsOnboarding(false);
+    showToast(`Welcome to ${snap.settings.shopName}!`);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('popup-closed-by-user')) {
+        setAuthError('Sign-in popup was closed. Tap Continue with Gmail to try again.');
+      } else if (msg.includes('popup-blocked')) {
+        setAuthError('Popup was blocked by the browser. Please allow popups for this site and retry.');
+      } else {
+        setAuthError('Could not sign in with Google. Please check your connection and try again.');
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+    } catch {
+      // ignore
+    }
+    resetInMemoryWorkspace();
+  };
 
   const markRecent = (id: string) => {
     setRecentItemIds((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 12));
   };
 
   // Cart Operations
-  const handleAddProductToCart = useCallback(
-    (product: Product) => {
-      markRecent(product.id);
-      setActiveBill((prev) => {
-        const existing = prev.items.find((i) => i.itemType === 'product' && i.refId === product.id);
-        if (existing) {
-          return {
-            ...prev,
-            items: prev.items.map((i) => (i.lineId === existing.lineId ? { ...i, qty: i.qty + 1 } : i)),
-          };
-        }
+  const handleAddProductToCart = useCallback((product: Product) => {
+    markRecent(product.id);
+    setActiveBill((prev) => {
+      const existing = prev.items.find((i) => i.itemType === 'product' && i.refId === product.id);
+      if (existing) {
         return {
           ...prev,
-          items: [
-            ...prev.items,
-            {
-              lineId: generateId('line'),
-              itemType: 'product',
-              refId: product.id,
-              name: product.name,
-              qty: 1,
-              unitPrice: product.sellingPrice,
-              originalPrice: product.sellingPrice,
-              purchaseCost: product.purchasePrice,
-              gstRate: product.gstRate ?? 0,
-              hsnCode: product.hsnCode,
-              barcode: product.barcode,
-              availableStock: product.stock,
-            },
-          ],
+          items: prev.items.map((i) => (i.lineId === existing.lineId ? { ...i, qty: i.qty + 1 } : i)),
         };
-      });
-    },
-    [],
-  );
+      }
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            lineId: generateId('line'),
+            itemType: 'product',
+            refId: product.id,
+            name: product.name,
+            qty: 1,
+            unitPrice: product.sellingPrice,
+            originalPrice: product.sellingPrice,
+            purchaseCost: product.purchasePrice,
+            gstRate: product.gstRate ?? 0,
+            hsnCode: product.hsnCode,
+            barcode: product.barcode,
+            availableStock: product.stock,
+          },
+        ],
+      };
+    });
+  }, []);
 
   const handleAddServiceToCart = useCallback((service: ServiceItem) => {
     markRecent(service.id);
@@ -335,7 +456,6 @@ export default function App() {
     });
   };
 
-  // Barcode scan handler
   const handleBarcodeScan = (code: string): { found: boolean; label: string; qty?: number } => {
     const clean = code.trim();
     const match = products.find((p) => !p.isArchived && p.barcode.trim() === clean);
@@ -463,7 +583,7 @@ export default function App() {
     setActiveTab('billing');
   };
 
-  // Finalize Bill (Atomic stock deduction + customer upsert + historical invoice snapshot)
+  // Finalize Bill
   const handleFinalizeBill = (payload: { paymentMethod: PaymentMethod; amountPaid: number; note: string }) => {
     if (finalizingRef.current || activeBill.items.length === 0) return;
     finalizingRef.current = true;
@@ -485,7 +605,6 @@ export default function App() {
       const balanceDue = Math.max(0, Math.round((totals.grandTotal - amountPaid) * 100) / 100);
       const paymentStatus = balanceDue === 0 ? 'Paid' : amountPaid > 0 ? 'Partially Paid' : 'Unpaid';
 
-      // Upsert Customer if name, phone, or vehicle entered
       let customerId: string | undefined;
       let updatedCustomer: Customer | null = null;
       const cleanName = activeBill.customerName.trim();
@@ -572,7 +691,6 @@ export default function App() {
         pendingSync: Boolean(user && !isOnline),
       };
 
-      // Deduct inventory stock for product items ONLY upon finalizing
       const newMovements: StockMovement[] = [];
       const changedProducts: Product[] = [];
       setProducts((prev) =>
@@ -619,7 +737,6 @@ export default function App() {
     }
   };
 
-  // Settle / record additional payment on an unpaid or partial invoice
   const handleRecordPayment = (invoiceId: string, amount: number, method: PaymentMethod, note: string) => {
     let updatedInv: Invoice | null = null;
     setInvoices((prev) =>
@@ -695,15 +812,51 @@ export default function App() {
     if (Array.isArray(data.invoices)) setInvoices(data.invoices);
     if (Array.isArray(data.movements)) setMovements(data.movements);
     if (Array.isArray(data.drafts)) setDrafts(data.drafts);
-  };
-
-  const handleSignIn = async () => {
-    try {
-      await signInWithGoogle();
-    } catch {
-      showToast('Sign-in was cancelled or blocked.');
+    if (user && isOnline) {
+      seedCloudWorkspace(
+        user.uid,
+        data.settings || settings,
+        data.products || [],
+        data.services || [],
+        data.customers || [],
+        data.invoices || [],
+      ).catch(() => undefined);
     }
   };
+
+  // --- MANDATORY MULTI-TENANT AUTH GATES ---
+  if (!authReady || (user && loadingWorkspace)) {
+    return (
+      <div className="min-h-screen bg-[#111827] text-white flex flex-col items-center justify-center gap-4 p-6">
+        <img src="/icon.svg" alt="Mazer Billing" className="w-14 h-14 rounded-2xl shadow-lg" />
+        <div className="flex items-center gap-2 text-sm text-slate-300">
+          <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+          <span>{user ? `Loading ${user.email || 'your shop'}...` : 'Starting Mazer Billing...'}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthGate
+        authError={authError}
+        signingIn={signingIn}
+        onGoogleSignIn={handleGoogleSignIn}
+      />
+    );
+  }
+
+  if (needsOnboarding) {
+    return (
+      <ShopOnboarding
+        userEmail={user.email || ''}
+        userDisplayName={user.displayName || ''}
+        busy={onboardingBusy}
+        onComplete={handleOnboardingComplete}
+      />
+    );
+  }
 
   const lowStockList = products.filter((p) => !p.isArchived && p.stock <= p.minStock);
 
@@ -734,11 +887,7 @@ export default function App() {
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[#111827] text-white z-40 border-r border-white/5">
         <div className="px-5 py-4 flex items-center gap-3 border-b border-white/10">
-          <img
-            src="/icon.svg"
-            alt="Mazer Billing"
-            className="w-8 h-8 rounded-lg shrink-0"
-          />
+          <img src="/icon.svg" alt="Mazer Billing" className="w-8 h-8 rounded-lg shrink-0" />
           <span className="font-bold text-lg tracking-tight whitespace-nowrap truncate" style={{ fontFamily: 'var(--font-display)' }}>
             Mazer Billing
           </span>
@@ -767,10 +916,30 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-white/10 space-y-2">
+        <div className="p-3 border-t border-white/10 space-y-2.5">
           <PWAInstallButton compact />
-          <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-400">
-            <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
+          <div className="px-2 py-1.5 rounded-xl bg-white/5 flex items-center gap-2.5">
+            {user.photoURL ? (
+              <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full shrink-0" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-[#2563EB] flex items-center justify-center text-xs font-bold shrink-0">
+                {(user.email || 'U')[0].toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold text-white truncate">{user.displayName || 'Shop Owner'}</p>
+              <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+            </div>
+            <button
+              onClick={handleSignOut}
+              title="Switch Gmail / Sign Out"
+              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex items-center justify-between px-2 py-0.5 text-xs text-slate-400">
+            <span>{isOnline ? 'Online · Synced' : 'Offline Mode'}</span>
             <button onClick={toggleTheme} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300" aria-label="Toggle theme">
               {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -780,7 +949,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-60">
-        {/* Compact Mobile Top Header */}
+        {/* Compact Top Header */}
         <header className="sticky top-0 z-30 h-13 lg:h-14 bg-[#111827] text-white px-4 flex items-center justify-between gap-3 border-b border-white/10">
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/icon.svg" alt="" className="w-7 h-7 rounded-md lg:hidden shrink-0" />
@@ -789,7 +958,7 @@ export default function App() {
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {activeTab === 'home'
-                ? 'Mazer Billing'
+                ? settings.shopName
                 : activeTab === 'billing'
                 ? 'Billing'
                 : activeTab === 'inventory'
@@ -817,6 +986,19 @@ export default function App() {
               aria-label="Toggle light or dark mode"
             >
               {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => navigate('more', 'settings')}
+              className="lg:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full overflow-hidden ring-1 ring-white/20"
+              title={user.email || 'Account'}
+            >
+              {user.photoURL ? (
+                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-7 h-7 object-cover" />
+              ) : (
+                <span className="w-7 h-7 bg-[#2563EB] flex items-center justify-center text-xs font-bold">
+                  {(user.email || 'U')[0].toUpperCase()}
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -923,7 +1105,18 @@ export default function App() {
 
           {activeTab === 'more' && !moreSection && (
             <div className="space-y-4">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">More Tools</h1>
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">More Tools</h1>
+                <button
+                  onClick={handleSignOut}
+                  className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Switch Account
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Signed in as <strong>{user.email}</strong>
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {[
                   { id: 'services', title: 'Service Catalog', desc: `${services.filter((s) => !s.isArchived).length} editable rates`, icon: Wrench, color: 'text-[#2563EB]' },
@@ -931,7 +1124,7 @@ export default function App() {
                   { id: 'reports', title: 'Sales & Profit Reports', desc: 'Charts, profit, CSV & PDF', icon: BarChart3, color: 'text-[#2563EB]' },
                   { id: 'alerts', title: 'Low-Stock Alerts', desc: `${lowStockList.length} item(s) need restock`, icon: AlertTriangle, color: 'text-[#F97316]' },
                   { id: 'movements', title: 'Stock Movements', desc: `${movements.length} audit entries`, icon: History, color: 'text-slate-600 dark:text-slate-300' },
-                  { id: 'settings', title: 'Shop Settings & Backup', desc: 'Branding, UPI QR, tax, SQL', icon: Settings, color: 'text-slate-600 dark:text-slate-300' },
+                  { id: 'settings', title: 'Shop Settings & APK', desc: 'Branding, UPI QR, APK guide, SQL', icon: Settings, color: 'text-slate-600 dark:text-slate-300' },
                 ].map((card) => {
                   const Icon = card.icon;
                   return (
@@ -996,9 +1189,9 @@ export default function App() {
                   user={user}
                   syncing={syncing}
                   onSaveSettings={handleSaveSettings}
-                  onSignIn={handleSignIn}
-                  onSignOut={() => signOutUser()}
-                  onSyncNow={() => user && syncFromCloud(user.uid)}
+                  onSignIn={handleGoogleSignIn}
+                  onSignOut={handleSignOut}
+                  onSyncNow={() => loadWorkspaceForUser(user, true)}
                   onExportBackup={handleExportBackup}
                   onImportBackup={handleImportBackup}
                 />

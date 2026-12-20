@@ -157,7 +157,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={onSignOut}
               className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <LogOut className="w-4 h-4" /> Sign Out
+              <LogOut className="w-4 h-4" /> Switch / Sign Out
             </button>
           ) : (
             <button
@@ -388,13 +388,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </button>
       </form>
 
-      {/* Install PWA */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Install as Mobile App</h2>
+      {/* Install PWA / Android APK */}
+      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Install as Mobile App / Android APK</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Add Mazer Billing to your home screen for one-tap offline billing.
+          Install Mazer Billing directly from Chrome on Android, or package your published HTTPS URL into a signed <strong>.apk</strong> using PWABuilder (free) or Capacitor (<code>capacitor.config.ts</code> is already included).
         </p>
         <PWAInstallButton />
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+          <p className="font-bold text-slate-900 dark:text-white">3 Steps to Get an Android APK:</p>
+          <ol className="list-decimal list-inside space-y-1">
+            <li>Publish this app to get your live <strong>https://</strong> URL.</li>
+            <li>Visit <strong>pwabuilder.com</strong>, paste your live URL, and click <strong>Start</strong>.</li>
+            <li>Choose <strong>Android → Package for Stores → Generate APK</strong> to download and install on any Android phone.</li>
+          </ol>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(window.location.origin).then(() => {
+                setNotice('Copied current app URL to clipboard.');
+              }).catch(() => undefined);
+            }}
+            className="min-h-[38px] px-3 rounded-lg bg-[#111827] dark:bg-slate-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Copy className="w-3.5 h-3.5" /> Copy App URL
+          </button>
+        </div>
       </section>
 
       {/* Backup & Restore */}
