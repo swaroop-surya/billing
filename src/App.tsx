@@ -33,7 +33,10 @@ import type {
 } from './types';
 import {
   auth,
+  completeGoogleRedirect,
+  formatAuthError,
   signInWithGoogle,
+  signInWithGoogleRedirect,
   signOutUser,
   testFirestoreConnection,
 } from './lib/firebase';
@@ -271,9 +274,12 @@ export default function App() {
     [applySnapshot, showToast],
   );
 
-  // Firebase Auth listener (first gate!)
+  // Firebase Auth listener (first gate!) + handle mobile redirect return
   useEffect(() => {
     testFirestoreConnection().catch(() => undefined);
+    completeGoogleRedirect().catch((err) => {
+      setAuthError(formatAuthError(err));
+    });
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
@@ -322,15 +328,19 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('popup-closed-by-user')) {
-        setAuthError('Sign-in popup was closed. Tap Continue with Gmail to try again.');
-      } else if (msg.includes('popup-blocked')) {
-        setAuthError('Popup was blocked by the browser. Please allow popups for this site and retry.');
-      } else {
-        setAuthError('Could not sign in with Google. Please check your connection and try again.');
-      }
+      setAuthError(formatAuthError(err));
     } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogleRedirect();
+    } catch (err) {
+      setAuthError(formatAuthError(err));
       setSigningIn(false);
     }
   };
@@ -843,6 +853,7 @@ export default function App() {
         authError={authError}
         signingIn={signingIn}
         onGoogleSignIn={handleGoogleSignIn}
+        onGoogleRedirect={handleGoogleRedirectSignIn}
       />
     );
   }

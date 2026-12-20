@@ -14,9 +14,15 @@ interface AuthGateProps {
   authError: string | null;
   signingIn: boolean;
   onGoogleSignIn: () => void;
+  onGoogleRedirect: () => void;
 }
 
-export const AuthGate: React.FC<AuthGateProps> = ({ authError, signingIn, onGoogleSignIn }) => {
+export const AuthGate: React.FC<AuthGateProps> = ({
+  authError,
+  signingIn,
+  onGoogleSignIn,
+  onGoogleRedirect,
+}) => {
   return (
     <div className="min-h-screen bg-[#111827] text-white flex flex-col lg:flex-row">
       {/* Left Hero Panel (Desktop) / Compact Top Banner (Mobile) */}
@@ -87,8 +93,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({ authError, signingIn, onGoog
           </div>
 
           {authError && (
-            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs font-semibold text-[#DC2626]">
-              {authError}
+            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 space-y-2.5">
+              <p className="text-xs font-semibold text-[#DC2626] break-words leading-relaxed">{authError}</p>
+              <button
+                type="button"
+                onClick={onGoogleRedirect}
+                disabled={signingIn}
+                className="w-full min-h-[40px] px-3 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold transition-colors disabled:opacity-60"
+              >
+                Use Mobile Redirect Sign-In
+              </button>
             </div>
           )}
 
