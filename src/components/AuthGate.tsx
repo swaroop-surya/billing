@@ -130,6 +130,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             )}
           </button>
 
+          <button
+            type="button"
+            onClick={onGoogleRedirect}
+            disabled={signingIn}
+            className="w-full py-2 text-xs font-semibold text-[#2563EB] hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors disabled:opacity-60"
+          >
+            Using mobile or APK? Try Redirect Sign-In
+          </button>
+
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
