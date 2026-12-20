@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Mazer Billing',
-          short_name: 'Mazer',
-          description: 'Fast mobile-first mechanic shop billing, barcode scanning, inventory management, and PDF invoicing.',
+          name: 'EasyBill',
+          short_name: 'EasyBill',
+          description: 'Simple, mobile-first billing, barcode scanning, inventory, and PDF invoicing.',
           theme_color: '#111827',
           background_color: '#111827',
           display: 'standalone',

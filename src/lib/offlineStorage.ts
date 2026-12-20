@@ -28,12 +28,17 @@ export interface ShopSnapshot {
   activeDraft: DraftBill | null;
 }
 
-const STORAGE_PREFIX = 'mazer_billing_uid_';
+const STORAGE_PREFIX = 'easybill_uid_';
+const LEGACY_STORAGE_PREFIX = 'mazer_billing_uid_';
 const DB_NAME = 'mazer_billing_idb_v2';
 const STORE_NAME = 'shops';
 
 function safeKey(uid: string): string {
   return `${STORAGE_PREFIX}${uid.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
+function legacyKey(uid: string): string {
+  return `${LEGACY_STORAGE_PREFIX}${uid.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 }
 
 function openIdb(): Promise<IDBDatabase | null> {
@@ -78,7 +83,7 @@ export function getBlankSnapshot(shopName = 'My Auto Workshop', phone = ''): Sho
   };
 }
 
-export function getDemoSnapshot(shopName = 'Mazer Auto Works', phone = ''): ShopSnapshot {
+export function getDemoSnapshot(shopName = 'EasyBill Workshop', phone = ''): ShopSnapshot {
   return {
     settings: {
       ...DEFAULT_SHOP_SETTINGS,
@@ -99,7 +104,7 @@ export function getDemoSnapshot(shopName = 'Mazer Auto Works', phone = ''): Shop
 export function loadUserLocalSnapshot(uid: string): ShopSnapshot | null {
   if (!uid) return null;
   try {
-    const raw = localStorage.getItem(safeKey(uid));
+    const raw = localStorage.getItem(safeKey(uid)) || localStorage.getItem(legacyKey(uid));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ShopSnapshot>;
     if (!parsed || !parsed.settings) return null;

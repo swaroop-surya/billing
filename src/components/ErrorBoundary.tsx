@@ -14,7 +14,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error): void {
-    console.error('Mazer Billing ErrorBoundary caught:', error);
+    console.error('EasyBill ErrorBoundary caught:', error);
   }
 
   render() {

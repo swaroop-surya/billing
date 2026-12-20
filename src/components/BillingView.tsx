@@ -189,14 +189,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const openCheckout = () => {
     if (billState.items.length === 0) return;
     onUpdateBill({
-      amountReceived: billState.paymentMethod === 'Credit / Pending' ? '0' : String(totals.grandTotal),
+      amountReceived: String(totals.grandTotal),
     });
     setCheckoutOpen(true);
   };
-
-  const parsedReceived = Number(billState.amountReceived);
-  const effectivePaid = Number.isFinite(parsedReceived) ? Math.max(0, Math.min(totals.grandTotal, parsedReceived)) : 0;
-  const remainingBalance = Math.max(0, Math.round((totals.grandTotal - effectivePaid) * 100) / 100);
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1094,7 +1090,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
                   Payment Method
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {PAYMENT_METHODS.map((pm) => (
                     <button
                       key={pm}
@@ -1102,10 +1098,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       onClick={() =>
                         onUpdateBill({
                           paymentMethod: pm,
-                          amountReceived: pm === 'Credit / Pending' ? '0' : String(totals.grandTotal),
+                          amountReceived: String(totals.grandTotal),
                         })
                       }
-                      className={`min-h-[44px] px-2 rounded-xl border text-xs font-semibold transition-colors ${
+                      className={`min-h-[46px] px-3 rounded-xl border text-sm font-semibold transition-colors ${
                         billState.paymentMethod === pm
                           ? 'bg-[#2563EB] border-[#2563EB] text-white'
                           : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1117,60 +1113,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Amount Received (₹)</label>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateBill({ amountReceived: String(totals.grandTotal) })}
-                      className="text-xs font-semibold text-[#16A34A]"
-                    >
-                      Full
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateBill({ amountReceived: String(Math.round(totals.grandTotal / 2)) })}
-                      className="text-xs font-semibold text-[#2563EB]"
-                    >
-                      50%
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateBill({ amountReceived: '0' })}
-                      className="text-xs font-semibold text-[#DC2626]"
-                    >
-                      ₹0
-                    </button>
-                  </div>
-                </div>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={totals.grandTotal}
-                  value={billState.amountReceived}
-                  onChange={(e) => onUpdateBill({ amountReceived: e.target.value })}
-                  className="w-full min-h-[52px] px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xl font-bold tabular-nums text-right focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-sm px-1">
-                <span className="text-slate-600 dark:text-slate-300">Remaining Balance</span>
-                <span
-                  className={`font-bold tabular-nums ${
-                    remainingBalance > 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'
-                  }`}
-                >
-                  {remainingBalance > 0 ? `${formatINR(remainingBalance)} Pending` : 'Fully Paid'}
-                </span>
-              </div>
-
               <input
                 type="text"
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
-                placeholder="Optional payment note (UPI ref, cash memo...)"
+                placeholder="Optional note"
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
 
@@ -1181,13 +1128,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   setCheckoutOpen(false);
                   onFinalizeBill({
                     paymentMethod: billState.paymentMethod,
-                    amountPaid: effectivePaid,
+                    amountPaid: totals.grandTotal,
                     note,
                   });
                 }}
                 className="w-full min-h-[52px] rounded-xl bg-[#16A34A] hover:bg-green-700 text-white text-base font-bold shadow-sm transition-colors"
               >
-                Generate Invoice &amp; Deduct Stock
+                Generate Bill
               </button>
             </div>
           </div>

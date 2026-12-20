@@ -44,7 +44,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ invoices, products, se
     let productRev = 0;
     let serviceRev = 0;
     let productCost = 0;
-    let pending = 0;
 
     const prodMap = new Map<string, { name: string; qty: number; rev: number }>();
     const srvMap = new Map<string, { name: string; qty: number; rev: number }>();
@@ -53,7 +52,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ invoices, products, se
       totalSales += inv.grandTotal;
       productRev += inv.productSubtotal;
       serviceRev += inv.serviceSubtotal;
-      pending += Math.max(0, inv.balanceDue);
       for (const it of inv.items) {
         const amt = it.qty * it.unitPrice;
         if (it.itemType === 'product') {
@@ -81,7 +79,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ invoices, products, se
       productRev,
       serviceRev,
       grossProfit,
-      pending,
       inventoryValue,
       topProducts: [...prodMap.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
       topServices: [...srvMap.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
@@ -125,30 +122,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ invoices, products, se
       32,
     );
     doc.text(
-      `Estimated Gross Profit: Rs. ${stats.grossProfit.toFixed(0)}   |   Pending: Rs. ${stats.pending.toFixed(
-        0,
-      )}   |   Stock Value: Rs. ${stats.inventoryValue.toFixed(0)}`,
+      `Estimated Gross Profit: Rs. ${stats.grossProfit.toFixed(0)}   |   Stock Value: Rs. ${stats.inventoryValue.toFixed(0)}`,
       14,
       38,
     );
 
     autoTable(doc, {
       startY: 45,
-      head: [['Invoice', 'Date', 'Customer', 'Vehicle', 'Total', 'Balance', 'Status']],
+      head: [['Invoice', 'Date', 'Customer', 'Vehicle', 'Payment', 'Total']],
       body: rangedInvoices.map((inv) => [
         inv.invoiceNumber,
         inv.invoiceDate.slice(0, 10),
         inv.customerName || 'Walk-in',
         inv.vehicleReg || '—',
+        inv.paymentMethod,
         `Rs. ${inv.grandTotal}`,
-        `Rs. ${inv.balanceDue}`,
-        inv.paymentStatus,
       ]),
       headStyles: { fillColor: [17, 24, 39] },
       styles: { fontSize: 8 },
     });
 
-    doc.save(`mazer-report-${range}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    doc.save(`easybill-report-${range}-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
   return (
@@ -215,10 +209,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ invoices, products, se
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
           <p className="text-xs text-slate-500">Service Revenue</p>
           <p className="mt-1 text-2xl font-bold text-[#F97316] tabular-nums">{formatINR(stats.serviceRev)}</p>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500">Pending Payments</p>
-          <p className="mt-1 text-2xl font-bold text-[#DC2626] tabular-nums">{formatINR(stats.pending)}</p>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
           <p className="text-xs text-slate-500">Inventory Value (Cost)</p>

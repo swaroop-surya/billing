@@ -1,14 +1,14 @@
 import type { Customer, Invoice, Product, ServiceItem, ShopSettings, StockMovement } from '../types';
 
 export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
-  shopName: 'Mazer Auto Works',
+  shopName: 'EasyBill Workshop',
   address: '42 Station Road, Industrial Area, Pune 411001',
   phone: '+91 98200 12345',
   whatsapp: '919820012345',
   gstin: '',
-  upiId: 'mazerauto@upi',
-  invoicePrefix: 'MZ',
-  footerMessage: 'Thank you for trusting Mazer Auto Works! Drive safe.',
+  upiId: 'easybill@upi',
+  invoicePrefix: 'EB',
+  footerMessage: 'Thank you for choosing us! Drive safe.',
   currency: 'INR',
   taxEnabled: false,
   defaultTaxRate: 18,
@@ -267,7 +267,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
 export const INITIAL_INVOICES: Invoice[] = [
   {
     id: 'inv_seed_001',
-    invoiceNumber: 'MZ-2026-0001',
+    invoiceNumber: 'EB-2026-0001',
     invoiceDate: hoursAgo(3),
     customerId: 'cust_rahul',
     customerName: 'Rahul Deshmukh',
@@ -302,7 +302,7 @@ export const INITIAL_INVOICES: Invoice[] = [
   },
   {
     id: 'inv_seed_002',
-    invoiceNumber: 'MZ-2026-0002',
+    invoiceNumber: 'EB-2026-0002',
     invoiceDate: hoursAgo(5),
     customerId: 'cust_sneha',
     customerName: 'Sneha Kulkarni',
@@ -310,7 +310,7 @@ export const INITIAL_INVOICES: Invoice[] = [
     vehicleReg: 'MH14GH9012',
     vehicleType: 'Scooter',
     vehicleModel: 'Honda Activa 6G',
-    notes: 'Balance to be cleared via UPI tomorrow.',
+    notes: 'Regular service checkup completed.',
     items: [
       { lineId: 'l6', itemType: 'product', refId: 'prod_brake_pad', name: 'Brake Pad', qty: 1, unitPrice: 450, originalPrice: 450, purchaseCost: 310, gstRate: 18, hsnCode: '8714' },
       { lineId: 'l7', itemType: 'product', refId: 'prod_air_filter', name: 'Air Filter', qty: 1, unitPrice: 180, originalPrice: 180, purchaseCost: 120, gstRate: 18, hsnCode: '8421' },
@@ -329,15 +329,15 @@ export const INITIAL_INVOICES: Invoice[] = [
     taxAmount: 0,
     roundOff: 0,
     grandTotal: 980,
-    amountPaid: 600,
-    balanceDue: 380,
+    amountPaid: 980,
+    balanceDue: 0,
     paymentMethod: 'Cash',
-    paymentStatus: 'Partially Paid',
-    payments: [{ id: 'pay_seed_2', amount: 600, method: 'Cash', paidAt: hoursAgo(5), note: 'Advance cash' }],
+    paymentStatus: 'Paid',
+    payments: [{ id: 'pay_seed_2', amount: 980, method: 'Cash', paidAt: hoursAgo(5), note: '' }],
   },
   {
     id: 'inv_seed_003',
-    invoiceNumber: 'MZ-2026-0003',
+    invoiceNumber: 'EB-2026-0003',
     invoiceDate: hoursAgo(26),
     customerId: 'cust_vikram',
     customerName: 'Vikram Patil',
@@ -345,7 +345,7 @@ export const INITIAL_INVOICES: Invoice[] = [
     vehicleReg: 'MH12AB3310',
     vehicleType: 'Car / Hatchback',
     vehicleModel: 'Maruti Swift VXi',
-    notes: 'Pending credit invoice',
+    notes: 'Regular full service',
     items: [
       { lineId: 'l11', itemType: 'product', refId: 'prod_engine_oil_1l', name: 'Engine Oil 1L', qty: 2, unitPrice: 350, originalPrice: 350, purchaseCost: 270, gstRate: 18, hsnCode: '2710' },
       { lineId: 'l12', itemType: 'product', refId: 'prod_coolant', name: 'Coolant', qty: 1, unitPrice: 250, originalPrice: 250, purchaseCost: 180, gstRate: 18, hsnCode: '3820' },
@@ -363,16 +363,16 @@ export const INITIAL_INVOICES: Invoice[] = [
     taxAmount: 0,
     roundOff: 0,
     grandTotal: 1850,
-    amountPaid: 0,
-    balanceDue: 1850,
-    paymentMethod: 'Credit / Pending',
-    paymentStatus: 'Unpaid',
-    payments: [],
+    amountPaid: 1850,
+    balanceDue: 0,
+    paymentMethod: 'UPI',
+    paymentStatus: 'Paid',
+    payments: [{ id: 'pay_seed_3', amount: 1850, method: 'UPI', paidAt: hoursAgo(26), note: '' }],
   },
 ];
 
 export const INITIAL_MOVEMENTS: StockMovement[] = [
-  { id: 'mov_1', productId: 'prod_engine_oil_1l', productName: 'Engine Oil 1L', type: 'sale', quantityDelta: -2, referenceInvoice: 'MZ-2026-0001', note: 'Invoice sale', createdAt: hoursAgo(3) },
-  { id: 'mov_2', productId: 'prod_oil_filter', productName: 'Oil Filter', type: 'sale', quantityDelta: -1, referenceInvoice: 'MZ-2026-0001', note: 'Invoice sale', createdAt: hoursAgo(3) },
-  { id: 'mov_3', productId: 'prod_brake_pad', productName: 'Brake Pad', type: 'sale', quantityDelta: -1, referenceInvoice: 'MZ-2026-0002', note: 'Invoice sale', createdAt: hoursAgo(5) },
+  { id: 'mov_1', productId: 'prod_engine_oil_1l', productName: 'Engine Oil 1L', type: 'sale', quantityDelta: -2, referenceInvoice: 'EB-2026-0001', note: 'Invoice sale', createdAt: hoursAgo(3) },
+  { id: 'mov_2', productId: 'prod_oil_filter', productName: 'Oil Filter', type: 'sale', quantityDelta: -1, referenceInvoice: 'EB-2026-0001', note: 'Invoice sale', createdAt: hoursAgo(3) },
+  { id: 'mov_3', productId: 'prod_brake_pad', productName: 'Brake Pad', type: 'sale', quantityDelta: -1, referenceInvoice: 'EB-2026-0002', note: 'Invoice sale', createdAt: hoursAgo(5) },
 ];

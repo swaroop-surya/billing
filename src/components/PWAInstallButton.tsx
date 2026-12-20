@@ -47,7 +47,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4">
             <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-6 shadow-xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold">Install Mazer Billing</h3>
+                <h3 className="text-lg font-bold">Install EasyBill</h3>
                 <button
                   onClick={() => setShowIOSGuide(false)}
                   className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"

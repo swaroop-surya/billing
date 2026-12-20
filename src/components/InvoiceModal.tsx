@@ -6,13 +6,11 @@ import {
   MessageCircle,
   Printer,
   Share2,
-  Wallet,
   X,
 } from 'lucide-react';
-import { PAYMENT_METHODS, type Invoice, type PaymentMethod, type PdfFormat, type ShopSettings } from '../types';
+import type { Invoice, PaymentMethod, PdfFormat, ShopSettings } from '../types';
 import {
   buildWhatsAppInvoiceSummary,
-  buildWhatsAppReminderText,
   formatDateTime,
   formatINR,
 } from '../lib/format';
@@ -34,16 +32,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   isJustCreated = false,
   onClose,
   onCreateNewBill,
-  onRecordPayment,
   onDuplicateAsDraft,
 }) => {
   const [format, setFormat] = useState<PdfFormat>(settings.pdfFormat || 'a4');
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [showPayForm, setShowPayForm] = useState(false);
-  const [payAmount, setPayAmount] = useState('');
-  const [payMethod, setPayMethod] = useState<PaymentMethod>('UPI');
-  const [payNote, setPayNote] = useState('');
 
   if (!invoice) return null;
 
@@ -87,22 +80,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
   const cleanPhone = (invoice.customerPhone || '').replace(/\D/g, '');
   const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-  const waText =
-    invoice.balanceDue > 0
-      ? buildWhatsAppReminderText(invoice, settings.shopName, settings.upiId)
-      : buildWhatsAppInvoiceSummary(invoice, settings.shopName, settings.upiId);
+  const waText = buildWhatsAppInvoiceSummary(invoice, settings.shopName, settings.upiId);
   const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`;
-
-  const handleRecordPayment = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = Number(payAmount);
-    if (!Number.isFinite(amt) || amt <= 0 || !onRecordPayment) return;
-    onRecordPayment(invoice.id, Math.min(invoice.balanceDue, amt), payMethod, payNote);
-    setPayAmount('');
-    setPayNote('');
-    setShowPayForm(false);
-    setFeedback(`Recorded ${formatINR(Math.min(invoice.balanceDue, amt))} payment.`);
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4">
@@ -111,7 +90,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <div className="px-5 py-3.5 bg-[#111827] text-white flex items-center justify-between">
           <div>
             <p className="text-xs text-orange-300 font-semibold">
-              {isJustCreated ? 'Invoice Saved Successfully' : 'Invoice Details'}
+              {isJustCreated ? 'Bill Saved' : 'Bill Details'}
             </p>
             <h2 className="text-lg font-bold font-mono">{invoice.invoiceNumber}</h2>
           </div>
@@ -166,17 +145,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </div>
               <div className="text-left sm:text-right">
                 <p className="text-xs text-slate-500 dark:text-slate-400">{formatDateTime(invoice.invoiceDate)}</p>
-                <p
-                  className={`text-sm font-bold mt-0.5 ${
-                    invoice.paymentStatus === 'Paid'
-                      ? 'text-[#16A34A]'
-                      : invoice.paymentStatus === 'Partially Paid'
-                      ? 'text-amber-600'
-                      : 'text-[#DC2626]'
-                  }`}
-                >
-                  {invoice.paymentStatus}
-                </p>
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">{invoice.paymentMethod}</p>
               </div>
             </div>
 
@@ -245,84 +214,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <span>Grand Total</span>
                 <span className="tabular-nums">{formatINR(invoice.grandTotal)}</span>
               </div>
-              <div className="flex justify-between text-[#16A34A] font-semibold">
-                <span>Paid ({invoice.paymentMethod})</span>
-                <span className="tabular-nums">{formatINR(invoice.amountPaid)}</span>
-              </div>
-              {invoice.balanceDue > 0 && (
-                <div className="flex justify-between text-[#DC2626] font-bold">
-                  <span>Balance Due</span>
-                  <span className="tabular-nums">{formatINR(invoice.balanceDue)}</span>
-                </div>
-              )}
             </div>
           </div>
-
-          {/* Record Additional Payment */}
-          {invoice.balanceDue > 0 && onRecordPayment && (
-            <div className="space-y-2">
-              {!showPayForm ? (
-                <button
-                  onClick={() => {
-                    setPayAmount(String(invoice.balanceDue));
-                    setShowPayForm(true);
-                  }}
-                  className="w-full min-h-[44px] rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm font-semibold inline-flex items-center justify-center gap-2"
-                >
-                  <Wallet className="w-4 h-4" /> Settle / Record Payment ({formatINR(invoice.balanceDue)} due)
-                </button>
-              ) : (
-                <form onSubmit={handleRecordPayment} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      required
-                      min={1}
-                      max={invoice.balanceDue}
-                      value={payAmount}
-                      onChange={(e) => setPayAmount(e.target.value)}
-                      placeholder="Amount"
-                      className="min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold tabular-nums"
-                    />
-                    <select
-                      value={payMethod}
-                      onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                      className="min-h-[42px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    >
-                      {PAYMENT_METHODS.filter((m) => m !== 'Credit / Pending').map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <input
-                    type="text"
-                    value={payNote}
-                    onChange={(e) => setPayNote(e.target.value)}
-                    placeholder="Optional note (e.g. GPay ref)"
-                    className="w-full min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="flex-1 min-h-[40px] rounded-lg bg-[#16A34A] text-white text-xs font-bold"
-                    >
-                      Save Payment
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowPayForm(false)}
-                      className="px-4 min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Action Footer */}
@@ -362,7 +255,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="flex-1 min-h-[42px] px-3 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 text-[#15803D] dark:text-green-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <MessageCircle className="w-4 h-4" />
-              {invoice.balanceDue > 0 ? 'WhatsApp Reminder' : 'WhatsApp Summary'}
+              WhatsApp Summary
             </a>
             {onDuplicateAsDraft && (
               <button

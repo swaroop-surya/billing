@@ -200,7 +200,7 @@ export function exportProductsToCsv(products: Product[]): void {
       .map(escapeCsvCell)
       .join(','),
   );
-  downloadTextFile([header.join(','), ...rows].join('\n'), `mazer-inventory-${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadTextFile([header.join(','), ...rows].join('\n'), `easybill-inventory-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 export function parseCsvLine(line: string): string[] {
@@ -228,10 +228,7 @@ export function parseCsvLine(line: string): string[] {
 }
 
 export function buildWhatsAppReminderText(invoice: Invoice, shopName: string, upiId?: string): string {
-  const customer = invoice.customerName || 'Customer';
-  const vehicle = invoice.vehicleReg ? ` for vehicle ${invoice.vehicleReg}` : '';
-  const upiLine = upiId ? `\nUPI ID: ${upiId}` : '';
-  return `Hello ${customer},\n\nGentle payment reminder from ${shopName}.\nInvoice: ${invoice.invoiceNumber}${vehicle}\nTotal Bill: ${formatINR(invoice.grandTotal)}\nAmount Paid: ${formatINR(invoice.amountPaid)}\nBalance Due: ${formatINR(invoice.balanceDue)}${upiLine}\n\nThank you!`;
+  return buildWhatsAppInvoiceSummary(invoice, shopName, upiId);
 }
 
 export function buildWhatsAppInvoiceSummary(invoice: Invoice, shopName: string, upiId?: string): string {
@@ -244,9 +241,8 @@ export function buildWhatsAppInvoiceSummary(invoice: Invoice, shopName: string, 
     ...invoice.items.map((it) => `${it.name} x${it.qty} = ${formatINR(it.qty * it.unitPrice)}`),
     '---',
     `Total: *${formatINR(invoice.grandTotal)}*`,
-    `Paid: ${formatINR(invoice.amountPaid)} (${invoice.paymentMethod})`,
-    invoice.balanceDue > 0 ? `Balance Due: *${formatINR(invoice.balanceDue)}*` : 'Status: PAID',
-    upiId && invoice.balanceDue > 0 ? `UPI: ${upiId}` : '',
+    `Payment: ${invoice.paymentMethod}`,
+    upiId ? `UPI: ${upiId}` : '',
     'Thank you for visiting!',
   ].filter(Boolean);
   return lines.join('\n');

@@ -81,7 +81,6 @@ import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import { InvoiceModal } from './components/InvoiceModal';
-import { PWAInstallButton } from './components/PWAInstallButton';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -163,10 +162,10 @@ export default function App() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [settings.theme]);
 
-  // Persist locally strictly scoped to the signed-in Gmail UID (never cross-contaminates owners)
+  // Persist immediately so half-finished bills are never lost when leaving the app
   useEffect(() => {
     if (!user || needsOnboarding || hydratedUidRef.current !== user.uid) return;
-    const timer = setTimeout(() => {
+    const persistNow = () => {
       saveUserLocalSnapshot(user.uid, {
         settings,
         products,
@@ -178,8 +177,17 @@ export default function App() {
         recentItemIds,
         activeDraft: activeBill,
       });
-    }, 180);
-    return () => clearTimeout(timer);
+    };
+    persistNow();
+    window.addEventListener('pagehide', persistNow);
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') persistNow();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      window.removeEventListener('pagehide', persistNow);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
   }, [user, needsOnboarding, settings, products, services, customers, invoices, movements, drafts, recentItemIds, activeBill]);
 
   const loadWorkspaceForUser = useCallback(
@@ -611,9 +619,9 @@ export default function App() {
 
       const invDate = new Date().toISOString();
       const invNumber = generateInvoiceNumber(settings.invoicePrefix, settings.nextInvoiceSeq);
-      const amountPaid = Math.max(0, Math.min(totals.grandTotal, Math.round(payload.amountPaid * 100) / 100));
-      const balanceDue = Math.max(0, Math.round((totals.grandTotal - amountPaid) * 100) / 100);
-      const paymentStatus = balanceDue === 0 ? 'Paid' : amountPaid > 0 ? 'Partially Paid' : 'Unpaid';
+      const amountPaid = totals.grandTotal;
+      const balanceDue = 0;
+      const paymentStatus = 'Paid' as const;
 
       let customerId: string | undefined;
       let updatedCustomer: Customer | null = null;
@@ -838,10 +846,10 @@ export default function App() {
   if (!authReady || (user && loadingWorkspace)) {
     return (
       <div className="min-h-screen bg-[#111827] text-white flex flex-col items-center justify-center gap-4 p-6">
-        <img src="/icon.svg" alt="Mazer Billing" className="w-14 h-14 rounded-2xl shadow-lg" />
+        <img src="/icon.svg" alt="EasyBill" className="w-14 h-14 rounded-2xl shadow-lg" />
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
-          <span>{user ? `Loading ${user.email || 'your shop'}...` : 'Starting Mazer Billing...'}</span>
+          <span>{user ? `Opening ${user.email || 'your shop'}...` : 'Starting EasyBill...'}</span>
         </div>
       </div>
     );
@@ -898,9 +906,9 @@ export default function App() {
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[#111827] text-white z-40 border-r border-white/5">
         <div className="px-5 py-4 flex items-center gap-3 border-b border-white/10">
-          <img src="/icon.svg" alt="Mazer Billing" className="w-8 h-8 rounded-lg shrink-0" />
+          <img src="/icon.svg" alt="EasyBill" className="w-8 h-8 rounded-lg shrink-0" />
           <span className="font-bold text-lg tracking-tight whitespace-nowrap truncate" style={{ fontFamily: 'var(--font-display)' }}>
-            Mazer Billing
+            EasyBill
           </span>
         </div>
 
@@ -928,7 +936,6 @@ export default function App() {
         </nav>
 
         <div className="p-3 border-t border-white/10 space-y-2.5">
-          <PWAInstallButton compact />
           <div className="px-2 py-1.5 rounded-xl bg-white/5 flex items-center gap-2.5">
             {user.photoURL ? (
               <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full shrink-0" />
@@ -988,9 +995,6 @@ export default function App() {
                 <WifiOff className="w-3.5 h-3.5" /> Offline
               </span>
             )}
-            <div className="lg:hidden">
-              <PWAInstallButton compact />
-            </div>
             <button
               onClick={toggleTheme}
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-200"
@@ -1028,27 +1032,29 @@ export default function App() {
               shopName={settings.shopName}
               invoices={invoices}
               products={products}
+              activeBill={activeBill}
               drafts={drafts}
-              onCreateBill={() => navigate('billing')}
-              onScanBarcode={() => {
-                setScannerMode('billing');
-                setScannerOpen(true);
-              }}
-              onSearchProduct={() => {
-                setBillingInitialPicker('product');
+              onCreateBill={() => {
+                if (activeBill.items.length > 0) {
+                  handleHoldBill();
+                } else {
+                  setActiveBill(createEmptyDraft(settings));
+                }
                 navigate('billing');
               }}
-              onAddService={() => {
-                setBillingInitialPicker('service');
-                navigate('billing');
+              onContinueActiveBill={() => navigate('billing')}
+              onDiscardActiveBill={() => {
+                setActiveBill(createEmptyDraft(settings));
+                setRemovedStack([]);
+                showToast('Unfinished bill cleared.');
               }}
+              onResumeDraft={handleResumeDraft}
+              onDeleteDraft={(id) => setDrafts((prev) => prev.filter((d) => d.id !== id))}
               onViewHistory={() => navigate('history')}
-              onManageInventory={() => navigate('inventory')}
               onOpenInvoice={(inv) => {
                 setJustCreatedInvoice(false);
                 setSelectedInvoice(inv);
               }}
-              onResumeDraft={handleResumeDraft}
               onOpenAlerts={() => navigate('more', 'alerts')}
             />
           )}
@@ -1135,7 +1141,7 @@ export default function App() {
                   { id: 'reports', title: 'Sales & Profit Reports', desc: 'Charts, profit, CSV & PDF', icon: BarChart3, color: 'text-[#2563EB]' },
                   { id: 'alerts', title: 'Low-Stock Alerts', desc: `${lowStockList.length} item(s) need restock`, icon: AlertTriangle, color: 'text-[#F97316]' },
                   { id: 'movements', title: 'Stock Movements', desc: `${movements.length} audit entries`, icon: History, color: 'text-slate-600 dark:text-slate-300' },
-                  { id: 'settings', title: 'Shop Settings & APK', desc: 'Branding, UPI QR, APK guide, SQL', icon: Settings, color: 'text-slate-600 dark:text-slate-300' },
+                  { id: 'settings', title: 'Settings', desc: 'Shop details, UPI QR, backup & support', icon: Settings, color: 'text-slate-600 dark:text-slate-300' },
                 ].map((card) => {
                   const Icon = card.icon;
                   return (
@@ -1285,8 +1291,8 @@ export default function App() {
           {([
             { id: 'home', label: 'Home', icon: Home },
             { id: 'billing', label: 'Billing', icon: FilePlus2 },
-            { id: 'inventory', label: 'Inventory', icon: Package },
-            { id: 'history', label: 'History', icon: ReceiptText },
+            { id: 'inventory', label: 'Stock', icon: Package },
+            { id: 'history', label: 'Bills', icon: ReceiptText },
             { id: 'more', label: 'More', icon: LayoutGrid },
           ] as const).map((tab) => {
             const Icon = tab.icon;

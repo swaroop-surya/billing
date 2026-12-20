@@ -3,19 +3,17 @@ import type { User } from 'firebase/auth';
 import {
   Check,
   Cloud,
-  Copy,
-  Database,
   Download,
   LogIn,
   LogOut,
   Moon,
+  Phone,
   Sun,
   Upload,
 } from 'lucide-react';
 import type { AppTheme, PdfFormat, ShopSettings } from '../types';
 import type { ShopSnapshot } from '../lib/offlineStorage';
 import { downloadTextFile } from '../lib/format';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
   settings: ShopSettings;
@@ -73,10 +71,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     onSaveSettings({
       ...form,
-      shopName: form.shopName.trim() || 'Mazer Auto Works',
-      invoicePrefix: (form.invoicePrefix.trim() || 'MZ').toUpperCase().slice(0, 10),
+      shopName: form.shopName.trim() || 'EasyBill',
+      invoicePrefix: (form.invoicePrefix.trim() || 'EB').toUpperCase().slice(0, 10),
     });
-    setNotice('Shop settings saved.');
+    setNotice('Settings saved.');
     setTimeout(() => setNotice(null), 3000);
   };
 
@@ -84,10 +82,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const snap = onExportBackup();
     downloadTextFile(
       JSON.stringify(snap, null, 2),
-      `mazer-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `easybill-backup-${new Date().toISOString().slice(0, 10)}.json`,
       'application/json',
     );
-    setNotice('Full backup downloaded.');
+    setNotice('Backup downloaded.');
   };
 
   const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -100,36 +98,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.invoices)) {
           onImportBackup(parsed);
           if (parsed.settings) setForm({ ...parsed.settings });
-          setNotice('Shop backup restored successfully.');
+          setNotice('Backup restored.');
         } else {
-          setNotice('Invalid backup file format.');
+          setNotice('Invalid backup file.');
         }
       } catch {
-        setNotice('Could not read backup JSON file.');
+        setNotice('Could not read backup file.');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  const copySupabaseSql = async () => {
-    try {
-      const res = await fetch('/supabase_schema.sql');
-      const sql = await res.text();
-      await navigator.clipboard.writeText(sql);
-      setNotice('Copied Supabase SQL setup script to clipboard.');
-    } catch {
-      setNotice('Download supabase_schema.sql using the button below.');
-    }
-  };
-
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5 max-w-2xl mx-auto">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Shop Settings</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Customize branding, tax, UPI QR, PDF format, cloud sync, and backups
-        </p>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Settings</h1>
       </div>
 
       {notice && (
@@ -138,17 +122,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Account & Cloud Sync */}
+      {/* Account & Sync */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Cloud className="w-5 h-5 text-[#2563EB] shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                {user ? user.email || 'Signed in' : 'Cloud Sync & Backup Account'}
+                {user ? user.email || 'Signed in' : 'Gmail Account'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {user ? 'Syncing securely with your cloud shop workspace' : 'Sign in with Google to sync across devices'}
+                {user ? 'Synced to your private account' : 'Sign in to sync across devices'}
               </p>
             </div>
           </div>
@@ -157,14 +141,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={onSignOut}
               className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <LogOut className="w-4 h-4" /> Switch / Sign Out
+              <LogOut className="w-4 h-4" /> Sign Out
             </button>
           ) : (
             <button
               onClick={onSignIn}
               className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <LogIn className="w-4 h-4" /> Google Sign In
+              <LogIn className="w-4 h-4" /> Sign In
             </button>
           )}
         </div>
@@ -174,14 +158,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             disabled={syncing}
             className="min-h-[40px] px-4 rounded-xl bg-[#111827] dark:bg-slate-800 text-white text-xs font-semibold"
           >
-            {syncing ? 'Syncing...' : 'Sync Shop Data Now'}
+            {syncing ? 'Syncing...' : 'Sync Now'}
           </button>
         )}
       </section>
 
       {/* Main Shop Profile Form */}
       <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">Shop Profile &amp; Branding</h2>
+        <h2 className="text-base font-bold text-slate-900 dark:text-white">Shop Details</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
@@ -239,7 +223,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">UPI ID (Auto QR on Invoices)</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">UPI ID (QR on Bills)</label>
             <input
               type="text"
               value={form.upiId}
@@ -282,7 +266,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   QR
                 </div>
               )}
-              <span className="text-xs font-semibold truncate">Custom UPI QR</span>
+              <span className="text-xs font-semibold truncate">UPI QR</span>
             </div>
             <input ref={qrRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0], 'upiQrDataUrl')} />
             <button
@@ -298,19 +282,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Defaults */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Default PDF Format</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">PDF Size</label>
             <select
               value={form.pdfFormat}
               onChange={(e) => setForm({ ...form, pdfFormat: e.target.value as PdfFormat })}
               className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             >
               <option value="a4">A4 Invoice</option>
-              <option value="mobile">Compact Mobile PDF</option>
-              <option value="thermal80">80mm Thermal Receipt</option>
+              <option value="mobile">Compact Mobile</option>
+              <option value="thermal80">80mm Thermal</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Default GST Rate (%)</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Default GST (%)</label>
             <input
               type="number"
               min={0}
@@ -339,11 +323,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={(e) => setForm({ ...form, taxEnabled: e.target.checked })}
             className="w-4 h-4 accent-[#2563EB]"
           />
-          Enable GST / Tax by default on new bills
+          Enable GST on new bills by default
         </label>
 
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Invoice Footer Message</label>
+          <label className="block text-xs font-medium text-slate-500 mb-1">Bill Footer Note</label>
           <input
             type="text"
             value={form.footerMessage}
@@ -354,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Theme Selector */}
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-2">Appearance</label>
+          <label className="block text-xs font-medium text-slate-500 mb-2">Theme</label>
           <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 gap-1">
             {([
               { id: 'light', label: 'Light', icon: Sun },
@@ -388,47 +372,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </button>
       </form>
 
-      {/* Install PWA / Android APK */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Install as Mobile App / Full-Screen Android APK</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Why did a PWABuilder APK show the Chrome address bar? Android hides the browser bar only when your domain hosts a matching <code>/.well-known/assetlinks.json</code> fingerprint file from PWABuilder, <strong>or</strong> when packaged natively with Capacitor.
-        </p>
-        <PWAInstallButton />
-
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-          <p className="font-bold text-slate-900 dark:text-white">Option 1 — Remove Browser Bar in PWABuilder APK:</p>
-          <ol className="list-decimal list-inside space-y-1">
-            <li>Unzip the package PWABuilder gave you and open <strong>assetlinks.json</strong>.</li>
-            <li>Copy the <strong>package_name</strong> and <strong>sha256_cert_fingerprints</strong> value from it.</li>
-            <li>Replace the placeholder in <code>public/.well-known/assetlinks.json</code> and republish the app.</li>
-            <li>Reopen the APK — the address bar disappears and it opens full-screen.</li>
-          </ol>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(window.location.origin).then(() => {
-                setNotice('Copied current app URL to clipboard.');
-              }).catch(() => undefined);
-            }}
-            className="min-h-[38px] px-3 rounded-lg bg-[#111827] dark:bg-slate-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Copy className="w-3.5 h-3.5" /> Copy App URL
-          </button>
-        </div>
-
-        <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 p-3 space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
-          <p className="font-bold text-slate-900 dark:text-white">Option 2 — 100% Native APK (Never Uses Chrome):</p>
-          <p>Export this project to GitHub/local using the included <code>capacitor.config.ts</code> and run:</p>
-          <pre className="p-2 rounded-lg bg-[#111827] text-slate-100 text-[11px] overflow-x-auto font-mono">
-{`npm install @capacitor/core @capacitor/cli @capacitor/android
-npm run build
-npx cap add android && npx cap sync android
-npx cap open android`}
-          </pre>
-        </div>
-      </section>
-
       {/* Backup & Restore */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">Backup &amp; Restore</h2>
@@ -438,7 +381,7 @@ npx cap open android`}
             onClick={handleDownloadBackup}
             className="min-h-[42px] px-4 rounded-xl bg-[#111827] dark:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
-            <Download className="w-4 h-4" /> Export Full Backup (JSON)
+            <Download className="w-4 h-4" /> Export Backup
           </button>
           <input ref={backupRef} type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
           <button
@@ -451,32 +394,19 @@ npx cap open android`}
         </div>
       </section>
 
-      {/* Supabase PostgreSQL Setup SQL */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Database className="w-4 h-4 text-[#2563EB]" />
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Database Setup SQL (Supabase / PostgreSQL)</h2>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Use this ready-to-run PostgreSQL script (tables, unique barcode index, RLS policies, historical cost snapshots) if you also want to deploy a self-hosted Supabase backend.
+      {/* Developer Credit */}
+      <footer className="py-5 text-center space-y-1.5">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Made by <span className="font-bold text-slate-800 dark:text-slate-200">Swanit Solutions</span>
         </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={copySupabaseSql}
-            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Copy className="w-4 h-4" /> Copy SQL Script
-          </button>
-          <a
-            href="/supabase_schema.sql"
-            download="supabase_schema.sql"
-            className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" /> Download supabase_schema.sql
-          </a>
-        </div>
-      </section>
+        <a
+          href="tel:8143203532"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB] hover:underline tabular-nums"
+        >
+          <Phone className="w-3.5 h-3.5" />
+          8143203532
+        </a>
+      </footer>
     </div>
   );
 };

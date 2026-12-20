@@ -54,7 +54,6 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
   'UPI',
   'Card',
   'Bank Transfer',
-  'Credit / Pending',
 ];
 
 export interface ShopSettings {
